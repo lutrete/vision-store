@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vision Store | Painel Administrativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        :root { --bg: #020617; --accent: #2563eb; }
+        body { background-color: var(--bg); font-family: 'Plus Jakarta Sans', sans-serif; color: #f1f5f9; overflow-x: hidden; }
+        
+        .glass { background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1); }
+        .card-premium { background: #0f172a; border-radius: 24px; padding: 2rem; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; }
+        .card-premium:hover { border-color: rgba(37, 99, 235, 0.4); transform: translateY(-4px); }
+        
+        .input-dark { background: #0f172a !important; border: 1px solid #334155 !important; color: white !important; padding: 14px; border-radius: 16px; width: 100%; outline: none; }
+        .input-dark:focus { border-color: var(--accent) !important; }
+        
+        .active-tab { background: var(--accent); color: white; }
+        .btn-main { background: var(--accent); padding: 16px; border-radius: 16px; font-weight: 800; text-align: center; width: 100%; cursor: pointer; display: block; transition: opacity 0.2s; }
+        .btn-main:hover { opacity: 0.9; }
+
+        .badge-active { background: rgba(34, 197, 94, 0.1); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.2); }
+        .badge-suspended { background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); }
+        
+        .hidden { display: none !important; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <nav class="glass sticky top-0 z-50 p-4 mb-6">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-xl shadow-lg shadow-blue-600/20"><i class="fa-solid fa-bolt-lightning"></i></div>
+                <h1 class="text-xl font-black italic tracking-tighter uppercase">VISION<span class="text-blue-500">CORE</span></h1>
+            </div>
+            
+            <div class="flex bg-black/40 p-1 rounded-full border border-white/10 items-center">
+                <button onclick="router('store')" id="tab-store" class="px-5 py-2 rounded-full text-[10px] font-black active-tab uppercase">LOJA</button>
+                <button onclick="router('admin')" id="tab-admin" class="px-5 py-2 rounded-full text-[10px] font-black uppercase">ADMIN</button>
+                <button onclick="router('super')" id="tab-super" class="px-5 py-2 rounded-full text-[10px] font-black text-white bg-red-600 hidden uppercase">SUPER</button>
+                
+                <button id="btn-logout-nav" onclick="sairDoSistema()" class="hidden ml-2 w-8 h-8 flex items-center justify-center text-slate-500 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <section id="view-store" class="view max-w-6xl mx-auto px-6 pb-20">
+        <div class="text-center mb-16">
+            <h2 id="store-title" class="text-5xl md:text-7xl font-black mb-4 tracking-tighter italic uppercase leading-tight">Carregando...</h2>
+            <div class="h-1 w-20 bg-blue-600 mx-auto rounded-full mb-4"></div>
+            <p class="text-slate-400 font-medium">Download seguro de aplicativos oficiais</p>
+        </div>
+        <div id="store-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+    </section>
+
+    <section id="view-login" class="view hidden max-w-md mx-auto px-6 py-20">
+        <div class="glass p-10 rounded-[3rem] text-center shadow-2xl">
+            <h3 class="text-2xl font-bold mb-8 uppercase tracking-tight">Login do Painel</h3>
+            <div class="space-y-4">
+                <input type="email" id="log-email" class="input-dark" placeholder="E-mail">
+                <input type="password" id="log-pass" class="input-dark" placeholder="Senha">
+                <button onclick="authLogin()" class="btn-main uppercase mt-4">ENTRAR AGORA</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="view-admin" class="view hidden max-w-5xl mx-auto px-6 py-10">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
+            <div>
+                <h2 class="text-4xl font-black tracking-tight uppercase">Gerenciar Apps</h2>
+                <p class="text-slate-500 font-bold" id="admin-subtitle">Sua vitrine personalizada</p>
+            </div>
+            <button onclick="openModal('app')" class="bg-blue-600 px-8 py-4 rounded-2xl font-extrabold text-sm uppercase shadow-lg shadow-blue-600/20">
+                + ADICIONAR APK
+            </button>
+        </div>
+        <div id="admin-apps-list" class="grid gap-4"></div>
+        
+        <div class="mt-20 pt-6 border-t border-white/5">
+            <button onclick="sairDoSistema()" class="text-slate-600 text-xs font-black uppercase tracking-widest hover:text-red-500 transition">Sair da Conta</button>
+        </div>
+    </section>
+
+    <section id="view-super" class="view hidden max-w-6xl mx-auto px-6 py-4">
+        <div class="bg-red-600/10 border border-red-600/20 p-8 rounded-[2.5rem] flex flex-col md:flex-row justify-between items-center gap-6 mb-10">
+            <div>
+                <h2 class="text-3xl font-black text-red-500 uppercase italic">Super Admin</h2>
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Controle Global de Revendedores</p>
+            </div>
+            <div class="flex gap-4 w-full md:w-auto">
+                <input type="text" id="search-store" oninput="renderSuper()" class="input-dark py-3 px-6 text-sm" placeholder="Buscar Loja...">
+                <button onclick="openModal('store')" class="bg-red-600 px-8 py-4 rounded-2xl font-black shadow-xl uppercase whitespace-nowrap text-sm">CRIAR LOJA</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="glass p-6 rounded-3xl text-center"><p class="text-slate-500 text-[10px] font-bold uppercase">Lojas</p><p id="stat-stores" class="text-2xl font-black">0</p></div>
+            <div class="glass p-6 rounded-3xl text-center border-green-500/20"><p class="text-slate-500 text-[10px] font-bold uppercase">Ativas</p><p id="stat-active" class="text-2xl font-black text-green-500">0</p></div>
+            <div class="glass p-6 rounded-3xl text-center border-red-500/20"><p class="text-slate-500 text-[10px] font-bold uppercase">Suspensas</p><p id="stat-suspended" class="text-2xl font-black text-red-500">0</p></div>
+            <div class="glass p-6 rounded-3xl text-center border-blue-500/20"><p class="text-slate-500 text-[10px] font-bold uppercase">APKs Totais</p><p id="stat-apks" class="text-2xl font-black text-blue-500">0</p></div>
+        </div>
+
+        <div id="super-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <div id="modal-app" class="hidden fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass max-w-2xl w-full p-8 rounded-[2.5rem]">
+            <h3 class="text-2xl font-black mb-8 uppercase">Configurações do APK</h3>
+            <div class="space-y-4">
+                <input type="text" id="apk-nome" class="input-dark" placeholder="Nome do App">
+                <input type="text" id="apk-versao" class="input-dark" placeholder="Versão">
+                <input type="text" id="apk-logo" class="input-dark" placeholder="URL da Logo">
+                <input type="text" id="apk-link" class="input-dark" placeholder="Link do APK">
+            </div>
+            <div class="flex gap-4 mt-8">
+                <button onclick="closeModals()" class="flex-1 font-bold text-slate-500 uppercase">CANCELAR</button>
+                <button onclick="saveAPK()" class="flex-1 bg-blue-600 py-4 rounded-2xl font-bold uppercase">SALVAR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-store" class="hidden fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass max-w-md w-full p-8 rounded-[2.5rem]">
+            <h3 class="text-2xl font-black mb-8 uppercase">Nova Licença</h3>
+            <input type="text" id="st-id" class="input-dark mb-4" placeholder="ID da Loja (ex: loja01)">
+            <input type="text" id="st-name" class="input-dark mb-4" placeholder="Nome Comercial">
+            <input type="email" id="st-email" class="input-dark mb-4" placeholder="Email do Revendedor">
+            <button onclick="saveStore()" class="w-full bg-red-600 py-5 rounded-2xl font-black mt-4 uppercase shadow-lg shadow-red-600/20">ATIVAR LOJA</button>
+            <button onclick="closeModals()" class="w-full py-4 text-slate-500 font-bold uppercase text-xs mt-2">FECHAR</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAuG_ecNyVjIs_HlHVrpK9Tqwy2wdzt5yw",
+            authDomain: "vision-store-saas.firebaseapp.com",
+            projectId: "vision-store-saas",
+            storageBucket: "vision-store-saas.firebasestorage.app",
+            messagingSenderId: "53366065456",
+            appId: "1:53366065456:web:e6b3cb0e0e7ebb833f20f5"
+        };
+
+        const MY_UID = "Y1hscb2LTCYz8SUxFv57r8qSsgR2";
+        const MY_EMAIL = "Superadmin150904@gmail.com";
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        const params = new URLSearchParams(window.location.search);
+        let currentStoreID = params.get('id') || 'oficial';
+        let myStoreData = null;
+
+        auth.onAuthStateChanged(user => {
+            const btn = document.getElementById('btn-logout-nav');
+            if(user) btn.classList.remove('hidden'); else btn.classList.add('hidden');
+        });
+
+        function router(view) {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-tab'));
+            
+            if(view === 'store') {
+                document.getElementById('view-store').classList.remove('hidden');
+                document.getElementById('tab-store').classList.add('active-tab');
+                renderStore();
+            } else if(view === 'admin') {
+                document.getElementById('tab-admin').classList.add('active-tab');
+                const user = auth.currentUser;
+                if(user) checkPermissions(user); else document.getElementById('view-login').classList.remove('hidden');
+            } else if(view === 'super') {
+                document.getElementById('view-super').classList.remove('hidden');
+                document.getElementById('tab-super').classList.add('active-tab');
+                renderSuper();
+            }
+        }
+
+        async function checkPermissions(user) {
+            if(user.uid === MY_UID || user.email === MY_EMAIL) document.getElementById('tab-super').classList.remove('hidden');
+            
+            const userStoreQ = await db.collection('artifacts').doc('vision-v3').collection('stores').where('owner', '==', user.email).get();
+            
+            if(!userStoreQ.empty) {
+                myStoreData = userStoreQ.docs[0].data();
+                if(myStoreData.status === 'suspended' && user.uid !== MY_UID) {
+                    alert("Licença suspensa."); auth.signOut(); return;
+                }
+                document.getElementById('admin-subtitle').innerText = "Loja Ativa: " + myStoreData.name;
+                document.getElementById('view-admin').classList.remove('hidden');
+                renderAdminApps();
+            } else if(user.uid === MY_UID) {
+                router('super');
+            } else {
+                alert("Acesso Negado."); auth.signOut();
+            }
+        }
+
+        async function authLogin() {
+            const e = document.getElementById('log-email').value, p = document.getElementById('log-pass').value;
+            try { await auth.signInWithEmailAndPassword(e, p); router('admin'); } catch(err) { alert("Dados incorretos."); }
+        }
+
+        async function renderStore() {
+            const doc = await db.collection('artifacts').doc('vision-v3').collection('stores').doc(currentStoreID).get();
+            if(doc.exists) {
+                const data = doc.data();
+                if(data.status === 'suspended') {
+                    document.getElementById('store-grid').innerHTML = `<div class="col-span-full py-20 glass rounded-[3rem] text-center"><h3 class="text-2xl font-bold text-red-500 uppercase">Loja Indisponível</h3></div>`;
+                    document.getElementById('store-title').innerText = "SUSPENSA"; return;
+                }
+                document.getElementById('store-title').innerText = data.name;
+            }
+            const grid = document.getElementById('store-grid');
+            const snap = await db.collection('artifacts').doc('vision-v3').collection('stores').doc(currentStoreID).collection('apks').get();
+            grid.innerHTML = '';
+            snap.forEach(d => {
+                const a = d.data();
+                grid.innerHTML += `<div class="card-premium text-center"><img src="${a.logo}" class="w-20 h-20 rounded-2xl mx-auto mb-6 shadow-xl object-cover bg-slate-800"><h3 class="text-2xl font-black uppercase tracking-tight">${a.nome}</h3><p class="text-blue-500 font-bold text-xs uppercase mb-8">v${a.versao}</p><a href="${a.link}" target="_blank" class="btn-main uppercase text-sm">DOWNLOAD</a></div>`;
+            });
+        }
+
+        async function renderSuper() {
+            const list = document.getElementById('super-list'), searchTerm = document.getElementById('search-store').value.toLowerCase();
+            const snap = await db.collection('artifacts').doc('vision-v3').collection('stores').get();
+            list.innerHTML = ''; let tS = 0, act = 0, susp = 0;
+
+            snap.forEach(d => {
+                const s = d.data();
+                if(s.name.toLowerCase().includes(searchTerm) || s.owner.toLowerCase().includes(searchTerm)) {
+                    tS++; s.status === 'suspended' ? susp++ : act++;
+                    const sClass = s.status === 'suspended' ? 'badge-suspended' : 'badge-active';
+                    const sText = s.status === 'suspended' ? 'SUSPENSA' : 'ATIVA';
+                    list.innerHTML += `<div class="card-premium relative overflow-hidden"><div class="flex justify-between items-start mb-4"><span class="px-3 py-1 rounded-full text-[8px] font-black uppercase ${sClass}">${sText}</span><div class="flex gap-2"><button onclick="toggleStoreStatus('${s.id}', '${s.status}')" class="w-8 h-8 glass rounded-lg flex items-center justify-center ${s.status === 'suspended' ? 'text-green-500' : 'text-red-500'}"><i class="fa-solid ${s.status === 'suspended' ? 'fa-play' : 'fa-pause'}"></i></button><button onclick="deleteStore('${s.id}')" class="text-slate-500 w-8 h-8 glass rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash-can"></i></button></div></div><h4 class="font-black text-xl mb-1 uppercase">${s.name}</h4><p class="text-[10px] font-bold text-slate-500 mb-6">${s.owner}</p><div class="flex border-t border-white/5 pt-4 gap-2"><a href="?id=${s.id}" target="_blank" class="flex-1 bg-white/5 text-[9px] font-black py-2 rounded-lg text-center uppercase tracking-tighter italic">Ver Loja</a><button onclick="editStore('${s.id}', '${s.name}')" class="flex-1 bg-white/5 text-[9px] font-black py-2 rounded-lg uppercase tracking-tighter">Editar</button></div></div>`;
+                }
+            });
+            document.getElementById('stat-stores').innerText = tS; document.getElementById('stat-active').innerText = act; document.getElementById('stat-suspended').innerText = susp;
+        }
+
+        async function toggleStoreStatus(id, current) {
+            await db.collection('artifacts').doc('vision-v3').collection('stores').doc(id).update({ status: current === 'suspended' ? 'active' : 'suspended' });
+            renderSuper();
+        }
+
+        async function deleteStore(id) {
+            if(confirm("Apagar loja e APKs?")) { await db.collection('artifacts').doc('vision-v3').collection('stores').doc(id).delete(); renderSuper(); }
+        }
+
+        async function editStore(id, current) {
+            const n = prompt("Novo Nome:", current);
+            if(n) { await db.collection('artifacts').doc('vision-v3').collection('stores').doc(id).update({ name: n }); renderSuper(); }
+        }
+
+        async function saveAPK() {
+            const data = { nome: document.getElementById('apk-nome').value, versao: document.getElementById('apk-versao').value, logo: document.getElementById('apk-logo').value, link: document.getElementById('apk-link').value };
+            await db.collection('artifacts').doc('vision-v3').collection('stores').doc(myStoreData.id).collection('apks').add(data);
+            closeModals(); renderAdminApps();
+        }
+
+        async function saveStore() {
+            const id = document.getElementById('st-id').value, n = document.getElementById('st-name').value, e = document.getElementById('st-email').value;
+            await db.collection('artifacts').doc('vision-v3').collection('stores').doc(id).set({ id, name: n, owner: e, status: 'active' });
+            alert("Sucesso!"); closeModals(); renderSuper();
+        }
+
+        async function renderAdminApps() {
+            const list = document.getElementById('admin-apps-list'), apps = await db.collection('artifacts').doc('vision-v3').collection('stores').doc(myStoreData.id).collection('apks').get();
+            list.innerHTML = '';
+            apps.forEach(d => {
+                const data = d.data();
+                list.innerHTML += `<div class="glass p-4 rounded-2xl flex justify-between items-center"><div class="flex items-center gap-4"><img src="${data.logo}" class="w-10 h-10 rounded-lg object-cover"><div><p class="font-black uppercase text-sm">${data.nome}</p><p class="text-[10px] text-slate-500 font-bold">v${data.versao}</p></div></div><button onclick="deleteAPK('${d.id}')" class="text-red-500 p-3"><i class="fa-solid fa-trash"></i></button></div>`;
+            });
+        }
+
+        async function deleteAPK(id) { if(confirm("Remover APK?")) { await db.collection('artifacts').doc('vision-v3').collection('stores').doc(myStoreData.id).collection('apks').doc(id).delete(); renderAdminApps(); } }
+        function openModal(m) { document.getElementById('modal-'+m).classList.remove('hidden'); }
+        function closeModals() { document.querySelectorAll('.fixed').forEach(m => m.classList.add('hidden')); }
+        function sairDoSistema() { if(confirm("Deseja sair?")) { auth.signOut(); location.reload(); } }
+
+        router('store');
+    </script>
+</body>
+</html>
+
+
